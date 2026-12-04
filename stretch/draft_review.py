@@ -1,4 +1,5 @@
 from lib.contracts import contract_columns, contract_primary_key, enum
+from lib.io import canonical
 from lib.types import Contract
 
 
@@ -14,4 +15,20 @@ def review(document: dict, orders: Contract, customers: Contract) -> list[str]:
 
     Khi bị kẹt, xem docs/PSEUDOCODE.md và B-M1 s97.
     """
-    raise NotImplementedError("TODO S5: review")
+    candidate = Contract(document, "")
+    columns = contract_columns(candidate)
+    orders_columns, customers_columns = contract_columns(orders), contract_columns(customers)
+    issues = []
+    if columns.get("phone", {}).get("classification") != customers_columns["phone"].get("classification"):
+        issues.append("PHONE_CLASSIFICATION")
+    if columns.get("amount_vnd", {}).get("required", False) != orders_columns["amount_vnd"].get("required", False):
+        issues.append("AMOUNT_REQUIRED")
+    proposed_status = enum(columns.get("status", {}))
+    required_status = enum(orders_columns["status"])
+    if proposed_status is None or {canonical(value) for value in proposed_status} != {
+        canonical(value) for value in required_status
+    }:
+        issues.append("STATUS_ENUM")
+    if contract_primary_key(candidate) != contract_primary_key(orders):
+        issues.append("PRIMARY_KEY")
+    return issues

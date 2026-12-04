@@ -1,3 +1,14 @@
+from statistics import median
+
+
+def _units(properties):
+    return {
+        column["name"]: next((entry["value"] for entry in column.get("customProperties", [])
+                              if entry["property"] == "unit"), None)
+        for column in properties
+    }
+
+
 def classify_unit_change(base_props: list, candidate_props: list) -> list:
     """Nhận danh sách property ODCS của bản base và candidate.
     Đơn vị nằm trong customProperties với property == "unit" (ODCS 3.x không có trường unit cho cột).
@@ -6,7 +17,9 @@ def classify_unit_change(base_props: list, candidate_props: list) -> list:
 
     Khi bị kẹt, xem Track 5 Ngày 4, tình huống km → m.
     """
-    raise NotImplementedError("TODO S9: classify_unit_change")
+    base, candidate = _units(base_props), _units(candidate_props)
+    return [{"column": name, "from": base[name], "to": candidate[name], "change": "major"}
+            for name in sorted(base.keys() & candidate.keys()) if base[name] != candidate[name]]
 
 
 def unit_drift_check(baseline: list, observed: list, low: float = 0.5, high: float = 2.0) -> dict:
@@ -14,4 +27,8 @@ def unit_drift_check(baseline: list, observed: list, low: float = 0.5, high: flo
     Trả {"median_ratio": float làm tròn 3 chữ số hoặc None, "action": "PASS" | "BLOCK" | "NO_DATA"}.
     Danh sách rỗng hoặc trung vị nền bằng 0 cho NO_DATA. Tỷ lệ ngoài [low, high] cho BLOCK.
     """
-    raise NotImplementedError("TODO S9: unit_drift_check")
+    baseline_median = median(baseline) if baseline else 0
+    if not baseline_median or not observed:
+        return {"median_ratio": None, "action": "NO_DATA"}
+    ratio = median(observed) / baseline_median
+    return {"median_ratio": round(ratio, 3), "action": "PASS" if low <= ratio <= high else "BLOCK"}
